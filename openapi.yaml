@@ -1,0 +1,179 @@
+openapi: 3.0.3
+info:
+  title: Auto-école — Planification des leçons de conduite
+  version: 1.0.0
+paths:
+  /creneaux-libres:
+    get:
+      summary: Voir les créneaux libres d'un moniteur un jour donné (US-01)
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+            example: "2026-03-04"
+        - name: moniteurId
+          in: query
+          required: true
+          schema:
+            type: string
+            example: M4
+      responses:
+        "200":
+          description: Heures de début libres (moniteur libre et au moins une voiture libre)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  example: "14:00"
+        "400":
+          description: Paramètres invalides (date mal écrite, dimanche, moniteur inconnu)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+  /lecons:
+    post:
+      summary: Réserver une leçon (US-02)
+      description: >
+        Utilisé par l'élève et par la secrétaire (même contrat, mêmes règles).
+        La voiture n'est pas choisie par le demandeur : l'application en attribue une libre.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemandeLecon"
+      responses:
+        "201":
+          description: Leçon réservée et confirmée immédiatement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lecon"
+        "400":
+          description: >
+            La demande elle-même enfreint une règle et sera toujours refusée
+            (dimanche, heure hors 8h00-18h00 ou pas pile, date passée, élève ou moniteur inconnu).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "409":
+          description: >
+            La demande est correcte mais entre en conflit avec l'état actuel
+            (moniteur occupé, pause de midi, limite quotidienne, aucune voiture libre,
+            élève suspendu, plus de 14 jours à l'avance).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+  /lecons/{id}/absence:
+    post:
+      summary: Marquer un élève absent à une leçon (US-03)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: L-1042
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemandeAbsence"
+      responses:
+        "200":
+          description: Absence enregistrée ; l'élève ne peut plus réserver pendant 14 jours
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lecon"
+        "400":
+          description: Corps de la requête invalide (moniteurId manquant)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "404":
+          description: Leçon inconnue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+        "409":
+          description: >
+            Marquage refusé dans l'état actuel (leçon pas encore commencée,
+            leçon annulée, leçon d'un autre moniteur).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erreur"
+components:
+  schemas:
+    DemandeLecon:
+      type: object
+      required: [eleveId, moniteurId, date, heure]
+      properties:
+        eleveId:
+          type: string
+          example: E1
+        moniteurId:
+          type: string
+          example: M4
+        date:
+          type: string
+          format: date
+          example: "2026-03-04"
+        heure:
+          type: string
+          description: Heure de début, à l'heure pile
+          example: "14:00"
+    DemandeAbsence:
+      type: object
+      required: [moniteurId]
+      properties:
+        moniteurId:
+          type: string
+          example: M4
+    Lecon:
+      type: object
+      properties:
+        id:
+          type: string
+          example: L-1042
+        eleveId:
+          type: string
+          example: E1
+        moniteurId:
+          type: string
+          example: M4
+        voitureId:
+          type: string
+          example: V2
+        date:
+          type: string
+          format: date
+          example: "2026-03-04"
+        heure:
+          type: string
+          example: "14:00"
+        statut:
+          type: string
+          enum: [reservee, annulee]
+          example: reservee
+        absent:
+          type: boolean
+          example: false
+    Erreur:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Le moniteur a déjà une leçon à cette heure.
