@@ -1,6 +1,6 @@
 # Auto-école — Planification des leçons de conduite
 
-Projet de Génie Logiciel, équipe LIBIS 1 · G2 : Nermine Arbaoui, Maram Aidli, Amal Matmati.
+Projet de Génie Logiciel, équipe LIBIS 1 · G2 : Nermine Arbaoui, Maram Aidli, Amal Matmati , mootassam jebarri.
 
 ## Le projet
 
